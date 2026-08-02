@@ -24,7 +24,15 @@ fprintf('Raw length:       %d samples (%.2f sec)\n', ...
 fprintf('Processed length: %d samples (%.2f sec)\n', ...
     length(processedSignal), length(processedSignal)/fsProcessed);
 
-fprintf('\n=== STEP 4: Playback of Preprocessed Recording ===\n');
+
+fprintf('\n=== STEP 4: FFT Feature Extraction ===\n');
+
+features = FFTFeatureExtraction.extract( ...
+    processedSignal, ...
+    fsProcessed, ...
+    true);
+
+fprintf('\n=== STEP 5: Playback of Preprocessed Recording ===\n');
 AudioIO.playAudio(processedSignal, fsProcessed, 'Preprocessed recording');
 
 figure;
@@ -38,6 +46,6 @@ t2 = (0:length(processedSignal)-1) / fsProcessed;
 plot(t2, processedSignal);
 title('Preprocessed Recording'); xlabel('Time (s)'); ylabel('Amplitude'); grid on;
 
-fprintf('\n=== STEP 5: Saving Recordings ===\n');
+fprintf('\n=== STEP 6: Saving Recordings ===\n');
 AudioIO.saveAudio(rawSignal, fsRecorded, 'raw_recording.wav');
 AudioIO.saveAudio(processedSignal, fsProcessed, 'processed_recording.wav');
