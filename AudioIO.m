@@ -1,26 +1,46 @@
 classdef AudioIO
     methods (Static)
 
-        function [signal, fs] = recordLiveAudio(duration, fs, nbits, channels)
+        function [signal, fs] = recordLiveAudio(duration, fs, nbits, channels, statusCallback)
             if nargin < 1 || isempty(duration), duration = 2;    end
             if nargin < 2 || isempty(fs),       fs       = 8000; end
             if nargin < 3 || isempty(nbits),    nbits    = 16;   end
             if nargin < 4 || isempty(channels), channels = 1;    end
+            if nargin < 5, statusCallback = []; end
 
             recorder = audiorecorder(fs, nbits, channels);
 
-            fprintf('Get ready to speak...\n');
-            for c = 3:-1:1
-                fprintf('%d...\n', c);
-                pause(1);
-            end
-            fprintf('Recording (%.1f sec) - speak now!\n', duration);
+if isempty(statusCallback)
+    fprintf('Get ready to speak...\n');
+else
+    statusCallback('prepare', []);
+end
 
-            recordblocking(recorder, duration);
+for c = 3:-1:1
+    if isempty(statusCallback)
+        fprintf('%d...\n', c);
+    else
+        statusCallback('countdown', c);
+    end
 
-            fprintf('Recording finished.\n');
+    pause(1);
+end
 
-            signal = getaudiodata(recorder);
+if isempty(statusCallback)
+    fprintf('Recording (%.1f sec) - speak now!\n', duration);
+else
+    statusCallback('recording', duration);
+end
+
+recordblocking(recorder, duration);
+
+if isempty(statusCallback)
+    fprintf('Recording finished.\n');
+else
+    statusCallback('finished', []);
+end
+
+signal = getaudiodata(recorder);
         end
 
         function [signal, fs] = importAudioFile(filename, fsTarget)
