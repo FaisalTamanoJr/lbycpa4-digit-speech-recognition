@@ -16,8 +16,7 @@ classdef FFTFeatureExtraction
 
         
             signal = signal .* hamming(length(signal));
-             NFFT = 1024;
-
+            NFFT = max(1024, 2^nextpow2(length(signal)));
             fftResult = fft(signal, NFFT);
 
             N = NFFT;
