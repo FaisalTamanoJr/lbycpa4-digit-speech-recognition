@@ -11,15 +11,35 @@ classdef FFTFeatureExtraction
 
             signal = signal - mean(signal);
 
-            N = length(signal);
-            fftResult = fft(signal);
+         
+            signal = signal ./ (max(abs(signal)) + eps);
+
+        
+            signal = signal .* hamming(length(signal));
+             NFFT = 1024;
+
+            fftResult = fft(signal, NFFT);
+
+            N = NFFT;
 
             magnitude = abs(fftResult);
+
+            % Log spectrum
+            magnitude = log(magnitude + 1);
+            
+            % Normalize spectrum
+            magnitude = magnitude ./ (max(magnitude) + eps);
 
             half = floor(N/2);
 
             magnitude = magnitude(1:half);
             frequency = (0:half-1) * fs / N;
+
+            % Keep only speech frequencies
+            idx = frequency <= 3400;
+
+            frequency = frequency(idx);
+            magnitude = magnitude(idx);
 
             [peakMagnitude,index] = max(magnitude);
             dominantFrequency = frequency(index);
@@ -45,7 +65,9 @@ classdef FFTFeatureExtraction
             features.spectralBandwidth = spectralBandwidth;
             features.energy            = signalEnergy;
             features.rms               = rmsValue;
-
+            % First 128 FFT bins
+            numBins = min(128, length(magnitude));
+            features.fftBins = magnitude(1:numBins);
             %% disp
 
             fprintf('\n========== FFT FEATURES ==========\n');
