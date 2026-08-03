@@ -86,34 +86,40 @@ classdef AudioPreprocessing
                 energies(i) = sum(signal(idx) .^ 2);
             end
 
-            % Smooth frame energies so a single quiet frame (e.g. a fricative
-            % or a brief dip mid-word) doesn't get treated as silence.
-            smoothWin = 3;
-            kernel = ones(smoothWin, 1) / smoothWin;
+            kernel = ones(3, 1) / 3;
             smoothedEnergies = conv(energies, kernel, 'same');
 
-            % Threshold relative to the noise floor rather than just the peak,
-            % so quiet consonant onsets/offsets survive.
-            noiseFloor = median(smoothedEnergies(smoothedEnergies > 0));
-
-            if isempty(noiseFloor) || noiseFloor < eps
-                noiseFloor = 0;
-            end
+            % Estimate noise floor from the quietest ~20% of frames
+            sortedE = sort(smoothedEnergies);
+            noiseFloor = mean(sortedE(1:max(1, round(0.2 * numFrames))));
 
             peakEnergy = max(smoothedEnergies);
-            threshold = max(0.03 * peakEnergy, 2 * noiseFloor);
+            highThreshold = max(0.05 * peakEnergy, 4 * noiseFloor); % confident "core"
+            lowThreshold = max(0.01 * peakEnergy, 1.5 * noiseFloor); % quiet edge speech
 
-            activeFrames = find(smoothedEnergies > threshold);
+            coreFrames = find(smoothedEnergies > highThreshold);
 
-            if isempty(activeFrames)
+            if isempty(coreFrames)
                 trimmed = signal;
                 return;
             end
 
-            % Pad ~80 ms on each side to keep onset/offset consonants intact.
-            padFrames = round(0.08 * fs / frameLen);
-            startFrame = max(1, activeFrames(1) - padFrames);
-            endFrame = min(numFrames, activeFrames(end) + padFrames);
+            startFrame = coreFrames(1);
+            endFrame = coreFrames(end);
+
+            % Walk outward through low-threshold (quiet but real) frames
+            while startFrame > 1 && smoothedEnergies(startFrame - 1) > lowThreshold
+                startFrame = startFrame - 1;
+            end
+
+            while endFrame < numFrames && smoothedEnergies(endFrame + 1) > lowThreshold
+                endFrame = endFrame + 1;
+            end
+
+            % Small safety pad on top
+            padFrames = round(0.03 * fs / frameLen);
+            startFrame = max(1, startFrame - padFrames);
+            endFrame = min(numFrames, endFrame + padFrames);
 
             startSample = (startFrame - 1) * frameLen + 1;
             endSample = min(length(signal), endFrame * frameLen);
